@@ -1,0 +1,41 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  figures:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Install Cartopy
+        run: pip install -e .[test,ows,plotting,speedups]
+
+      - name: Cache Natural Earth data
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/cartopy
+          key: cartopy-data-v1
+
+      - name: Draw the image-comparison figures
+        # Writes every figure instead of comparing; VisualCI compares them with the approved ones
+        run: pytest -n 4 -m mpl_image_compare --mpl --mpl-generate-path=visualci-out --pyargs cartopy
+
+      - name: Count the figures
+        run: find visualci-out -name '*.png' | wc -l
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
